@@ -13,6 +13,8 @@ Naming positional agrument
 Argument with default value
     Keyword with default value    Green    named2=Blue
 
+Argument with regular expression
+    Keyword with Green regular expression
 
 *** Keywords ***
 Keyword with escaped argument values
@@ -40,3 +42,9 @@ Keyword with default value
     ...    :OUT: scenario.pos1 == Green | scenario.named1 == Red | scenario.named2 == Blue
     [Arguments]    ${pos1}    ${named1}=Red    ${named2}=
     Should be equal    ${named1}    Red
+
+Keyword with ${non-space:\S+} regular expression
+    [Documentation]    *model info*
+    ...    :IN: scenario.emb = ${non-space}
+    ...    :OUT: scenario.emb == Green
+    Should be equal    ${non-space}    Green

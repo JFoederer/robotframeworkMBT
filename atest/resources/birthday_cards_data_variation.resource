@@ -1,5 +1,5 @@
 *** Keywords ***
-${person:\S+} is having their birthday
+${person} is having their birthday
     [Documentation]    *model info*
     ...    :IN: new party | party.host = ${person} | party.guests = []
     ...    :OUT: None
@@ -7,7 +7,7 @@ ${person:\S+} is having their birthday
     @{guests}=    Create list
     Set suite variable    ${guests}
 
-${guest} is a friend of ${host:\S+}
+${guest} is a friend of ${host}
     [Documentation]    *model info*
     ...    :MOD: ${guest}= [${guest}]
     ...    :IN: party.host == ${host} | party.guests.append(${guest})
