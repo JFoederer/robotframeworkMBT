@@ -70,7 +70,8 @@ class ArgKind(Enum):
 
 
 class StepArgument:
-    def __init__(self, arg_name: str, value: Any, kind: ArgKind = ArgKind.UNKNOWN, is_default: bool = False, regex_pattern: Mapping[str, str] | None = None):
+    def __init__(self, arg_name: str, value: Any, kind: ArgKind = ArgKind.UNKNOWN, is_default: bool = False,
+                 regex_pattern: Mapping[str, str] | None = None):
         self.name: str = arg_name
         self.org_value: Any = value
         self.kind: ArgKind = kind
@@ -80,8 +81,7 @@ class StepArgument:
         # is_default indicates that the argument was not filled in from the scenario. This
         # argment's value is taken from the keyword's default as provided by Robot.
         self.is_default: bool = is_default
-        self.regex_pattern: str | None = regex_pattern.get(
-            self.name, None) if regex_pattern is not None else None
+        self.regex_pattern: str | None = regex_pattern.get(self.name, None) if regex_pattern is not None else None
 
     @property
     def arg(self) -> str:
@@ -111,8 +111,7 @@ class StepArgument:
         return self._codestr
 
     def copy(self):
-        cp = StepArgument(self.arg.strip('${}'), self.value,
-                          self.kind, self.is_default)
+        cp = StepArgument(self.arg.strip('${}'), self.value, self.kind, self.is_default)
         cp.org_value = self.org_value
         cp.regex_pattern = self.regex_pattern
         return cp
