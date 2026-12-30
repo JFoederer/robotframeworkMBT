@@ -17,20 +17,13 @@ Unknown argument provided
     Confirm expected error then pass execution    Keyword with positional argument    Non-existing named argument 'fake'.
     Keyword with positional argument    fake=pos1
 
-Provided argument does not match regex
-    Keyword with matching regular expression
-    Confirm expected error then pass execution    Keyword with spacing error in regular expression    No keyword with name 'Keyword with spacing error in regular expression' found.
-    Keyword with spacing error in regular expression
-
-Modified argument does not match regex
-    [Documentation]    The original argument from the source matches the regular expression. After applying the
-    ...    modifier, it no longer matches.
-    Run keyword and expect error    No keyword with name 'Keyword with modifier error in regular expression' found.    Keyword with matching regular expression (forced modifier error)
-
 Argument regex mismatch from source takes precedence over modelling errors
     [Documentation]    If the original argument from the source does not match, this is the one to report in the error
-    ...    message, not the modified one.
+    ...                message, not the modified one. If the modifier causes a mismatch on a valid step, the error is
+    ...                not reported until runtime.
+    Should not contain    ${full_message}    Keyword with matching regular expression (forced modifier error)
     Confirm expected error then pass execution    Keyword with spacing error in regular expression (forced modifier error)    No keyword with name 'Keyword with spacing error in regular expression (forced modifier error)' found.
+    Keyword with matching regular expression (forced modifier error)
     Keyword with spacing error in regular expression (forced modifier error)
 
 
@@ -45,12 +38,6 @@ Keyword without arguments
 Keyword with positional argument
     [Arguments]    ${pos1}
     Fail    Unreachable keyword executed
-
-Keyword with ${non-space:\S+} regular expression
-    [Documentation]    *model info*
-    ...    :IN: scenario.emb = ${non-space}
-    ...    :OUT: scenario.emb == matching
-    Should be equal    ${non-space}    matching
 
 Keyword with ${non-space:\S+} regular expression (forced modifier error)
     [Documentation]    *model info*

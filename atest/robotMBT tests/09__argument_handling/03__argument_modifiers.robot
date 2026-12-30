@@ -131,6 +131,10 @@ Free named arguments are not matched with other arguments
     Should be equal    ${all_args}[newcolour]     Pink   # Newly added named argument by modifier
     Should be equal    ${all_args}[dupcolour]     Red    # colour1 copied to dupcolour by modifier
 
+Arguments with regular expression can be modifed
+    Keyword with Green regular expression
+
+
 *** Keywords ***
 Keyword with positional argument
     [Documentation]    *model info*
@@ -191,3 +195,10 @@ Keyword with all ${emb_arg} argument styles mixed
     VAR    &{all_args}=    emb=${emb_arg}    pos1=${pos1}    pos2=${pos2}    named1=${named1}    named2=${named2}
     ...                    varargs=${varargs}    &{free}
     RETURN    ${all_args}
+
+Keyword with ${non-space:\S+} regular expression
+    [Documentation]    *model info*
+    ...    :MOD: ${non-space} = ['Red']
+    ...    :IN: scenario.emb = ${non-space}
+    ...    :OUT: scenario.emb == 'Red'
+    Should be equal    ${non-space}    Red
