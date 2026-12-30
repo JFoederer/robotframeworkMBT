@@ -45,7 +45,7 @@ class StepArguments(list):
         for arg in self:
             sub = arg.codestring if as_code else str(arg.value)
             if arg.regex_pattern is not None:
-                result = result.replace(arg.full_arg, sub)
+                result = result.replace(f"${{{arg.name}:{arg.regex_pattern}}}", sub)
             result = result.replace(arg.arg, sub)
         return result
 
@@ -86,11 +86,6 @@ class StepArgument:
     @property
     def arg(self) -> str:
         return "${%s}" % self.name
-
-    @property
-    def full_arg(self) -> str:
-        maybe_suffix = f":{self.regex_pattern}" if self.regex_pattern else ""
-        return f"${{{self.name}{maybe_suffix}}}"
 
     @property
     def value(self) -> Any:
