@@ -57,10 +57,15 @@ class SuiteProcessor:
         # commit_count counts the scenarios committed by the runner. I.e. the scenarios that are
         # scheduled for execution and cannot be touched anymore.
         self.commit_count: int = 0
-        self.end_conditions: dict[str, int | float] = {
+        self.targets: dict[str, int | float] = {
             "coverage_target": 1,
             "scenario_target": 0,
             "time_target": 0.0
+        }
+        self.limits: dict[str, int | float] = {
+            "coverage_limit": 0,
+            "scenario_limit": 0,
+            "time_limit": 0.0
         }
 
     def process_test_suite(self, in_suite: Suite,
@@ -109,16 +114,28 @@ class SuiteProcessor:
         """
         return self.scenario_count - self.commit_count
 
+    def are_there_targets(self):
+        return any(self.targets.values())
+
     def are_all_targets_reached(self, committed_only: bool = True) -> bool:
-        for condition in self.end_conditions:
+        if not self.are_there_targets():
+            return False
+        for condition in self.targets:
             is_hit, _ = self.check_end_condition(condition, committed_only=committed_only)
             if not is_hit:
                 return False
         return True
 
+    def is_any_limit_reached(self, committed_only: bool = True) -> bool:
+        for condition in self.limits:
+            is_hit, _ = self.check_end_condition(condition, committed_only=committed_only)
+            if is_hit:
+                return True
+        return False
+
     def target_summary(self):
         status_chart = ["Progress towards run targets (actual/target):"]
-        for condition, threshold in self.end_conditions.items():
+        for condition, threshold in self.targets.items():
             if threshold:
                 is_hit, actual = self.check_end_condition(condition)
                 if condition == "time_target":
@@ -131,35 +148,51 @@ class SuiteProcessor:
         logger.info(self.target_summary())
 
     def check_end_condition(self, condition, committed_only: bool = True) -> tuple[bool, int | float]:
-        threshold = self.end_conditions[condition]
-        if not threshold:
-            return True, 0
+        if condition in self.targets:
+            threshold = self.targets[condition]
+            if not threshold:
+                return True, 0
+        elif condition in self.limits:
+            threshold = self.limits[condition]
+            if not threshold:
+                return False, 0
+        else:
+            raise ValueError(f"Condition '{condition}' not supported")
+
         match condition:
-            case "coverage_target":
+            case "coverage_target" | "coverage_limit":
                 actual = self.commit_count // self.scenario_count if committed_only else 1
-            case "scenario_target":
+            case "scenario_target" | "scenario_limt":
                 actual = self.commit_count if committed_only else self.scenario_count
-            case "time_target":
+            case "time_target" | "time_limit":
                 actual = time.time()
             case _:
-                actual = 0
+                raise ValueError(f"Condition '{condition}' not supported")
 
-        is_hit = actual >= threshold if condition.endswith("_target") else False
+        is_hit = actual >= threshold
         return is_hit, actual
 
     def _handle_target_options(self,
                                coverage_target: str | int | None = 1,
+                               coverage_limit: str | int = 0,
                                scenario_target: str | int = 0,
                                time_target: str | None = None,
+                               scenario_limit: str | int = 0,
+                               time_limit: str | int = 0,
                                **kwargs):
-        self.end_conditions["coverage_target"] = 0 if coverage_target is None else int(coverage_target)
-        if self.end_conditions["coverage_target"] not in [0, 1]:
+        self.targets["coverage_target"] = 0 if coverage_target is None else int(coverage_target)
+        if self.targets["coverage_target"] not in [0, 1]:
             logger.warn(f"Unsupported coverage target request '{coverage_target}'. Using default coverage target of 1")
-            self.end_conditions["coverage_target"] = 1
-        self.end_conditions["scenario_target"] = int(scenario_target)
+            self.targets["coverage_target"] = 1
+        self.limits["coverage_limit"] = int(coverage_limit) if coverage_limit else 0
+
+        self.targets["scenario_target"] = int(scenario_target)
+        self.limits["scenario_limit"] = int(scenario_limit)
+
         self.start_time = time.time()
         self.target_duration = timestr_to_secs(time_target) if time_target else 0
-        self.end_conditions["time_target"] = (self.start_time + self.target_duration) if time_target else 0
+        self.targets["time_target"] = (self.start_time + self.target_duration) if time_target else 0
+        self.limits["time_limit"] = (self.start_time + timestr_to_secs(time_limit)) if time_limit else 0
 
 
 class Echo(SuiteProcessor):
@@ -286,36 +319,54 @@ class ModelBased(SuiteProcessor):
     def are_all_targets_reached(self, committed_only: bool = True) -> bool:
         return self.all_targets_check_w_trace(self.tracestate, committed_only)
 
-    def check_end_condition(self, condition: str, committed_only: bool = True) -> tuple[bool, int | float]:
-        return self.check_end_condition_w_trace(self.tracestate, condition, committed_only)
-
     def all_targets_check_w_trace(self, tracestate: TraceState, committed_only: bool = True) -> bool:
-        for condition in self.end_conditions:
+        if not self.are_there_targets():
+            return False
+        for condition in self.targets:
             is_hit, _ = self.check_end_condition_w_trace(tracestate, condition, committed_only=committed_only)
             if not is_hit:
                 return False
         return True
 
+    def is_any_limit_reached(self, committed_only: bool = True) -> bool:
+        return self.any_limits_check_w_trace(self.tracestate, committed_only)
+
+    def any_limits_check_w_trace(self, tracestate: TraceState, committed_only: bool = True) -> bool:
+        for condition in self.limits:
+            is_hit, _ = self.check_end_condition_w_trace(tracestate, condition, committed_only=committed_only)
+            if is_hit:
+                return True
+        return False
+
+    def check_end_condition(self, condition: str, committed_only: bool = True) -> tuple[bool, int | float]:
+        return self.check_end_condition_w_trace(self.tracestate, condition, committed_only)
+
     def check_end_condition_w_trace(self, tracestate: TraceState, condition: str, committed_only: bool = True) -> tuple[bool, int | float]:
+        if condition in self.targets:
+            threshold = self.targets[condition]
+            if not threshold:
+                return True, 0
+        elif condition in self.limits:
+            threshold = self.limits[condition]
+            if not threshold:
+                return False, 0
+        else:
+            raise ValueError(f"Condition '{condition}' not supported")
+
         match condition:
-            case "time_target":
+            case "time_target" | "time_limit":
                 return super().check_end_condition(condition, committed_only)
-            case "coverage_target":
+            case "coverage_target" | "coverage_limit":
                 if committed_only:
                     actual = 1 if tracestate[self.commit_count-1].coverage_reached else 0
                 else:
                     actual = 1 if tracestate.coverage_reached() else 0
-            case "scenario_target":
+            case "scenario_target" | "scenario_limit":
                 actual = self.commit_count if committed_only else len(tracestate)
             case _:
-                actual = 0
+                raise ValueError(f"Condition '{condition}' not supported")
 
-        threshold = self.end_conditions[condition]
-        if condition.endswith("_target"):
-            is_hit = actual >= threshold if threshold else True
-        else:
-            is_hit = False
-
+        is_hit = actual >= threshold if threshold else True
         return is_hit, actual
 
     def draw_graph_from_export_file(self, file_path: str, graph_style: str):
@@ -501,7 +552,7 @@ class ModelBased(SuiteProcessor):
                     if self.__last_candidate_changed_nothing(tracestate):
                         logger.debug("Repeated scenario did not change the model's state. Stop trying.")
                         modeller.rewind(tracestate)
-                    elif self.end_conditions["coverage_target"] and not self.tracestate.coverage_reached() and tracestate.coverage_drought > self.DROUGHT_LIMIT:
+                    elif self.targets["coverage_target"] and not self.tracestate.coverage_reached() and tracestate.coverage_drought > self.DROUGHT_LIMIT:
                         logger.debug(f"Went too long without new coverage (>{self.DROUGHT_LIMIT}x). "
                                      "Roll back to last coverage increase and try something else.")
                         modeller.rewind(tracestate, drought_recovery=True)

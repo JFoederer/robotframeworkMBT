@@ -219,6 +219,13 @@ class SuiteReplacer:
                 new_tc.body.create_keyword(name=step.keyword, assign=step.assign, args=step.posnom_args_str)
         target_suite.tests.append(new_tc)
 
+    def _fail_run_due_to_missing_targets(self):
+        new_tc = self.current_suite.tests.create(name='Confirm exit criteria')
+        new_tc.doc = """This is a generated test case. It is added with the intention of failing the test run when the
+                        run is stopped before all requested targets are achieved."""
+        new_tc.body.create_keyword(name='Log', args=(self.processor.target_summary(),))
+        new_tc.body.create_keyword(name='Fail', args=('Not all targets achieved',))
+
     def _start_suite(self, suite: rmodel.TestSuite, result: robot.result.model.TestSuite):
         self.current_suite = suite
 
@@ -241,6 +248,11 @@ class SuiteReplacer:
             self.processor.progress_report()
             logger.info(f"{self.processor.scenarios_committed} Scenarios completed for model. All targets achieved.")
             return
+        if self.processor.is_any_limit_reached():
+            if self.processor.are_there_targets():
+                self._fail_run_due_to_missing_targets()
+            self.mbt_anchor_suite = None
+            return
 
         scenarios_in_buffer = self.processor.scenarios_pending
         if not scenarios_in_buffer:
@@ -251,16 +263,14 @@ class SuiteReplacer:
         if not scenarios_in_buffer and not newly_added:
             if not self.processor.are_all_targets_reached():
                 logger.info(f"Trace could not be extended.")
-                new_tc = self.current_suite.tests.create(name='Confirm exit criteria')
-                new_tc.body.create_keyword(name='Log', args=(self.processor.target_summary(),))
-                new_tc.body.create_keyword(name='Fail', args=('Not all targets achieved',))
+                self._fail_run_due_to_missing_targets()
                 self.mbt_anchor_suite = None
                 return
 
         if newly_added:
             result.tags.add('mbt trace extension')
             logger.info(f"MBT trace generation prepared {newly_added} new scenario{'s' if newly_added != 1 else ''}.")
-        if not scenarios_in_buffer and self.processor.are_all_targets_reached():
+        if not scenarios_in_buffer and self.processor.are_there_targets() and self.processor.are_all_targets_reached():
             logger.info("Processing stopped. All targets achieved.")
             return
         self.processor.commit_next_scenario()
